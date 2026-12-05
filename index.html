@@ -989,6 +989,14 @@ body.adv-open { overflow: hidden; }
   .ai-file.is-done .ai-file-meta{color:#059669}
   .ai-drive-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
   .ai-drive-list a{font-size:.8rem;word-break:break-all}
+  .ai-help summary{cursor:pointer;font-weight:700;font-size:.98rem;list-style:none;display:flex;gap:8px;align-items:center}
+  .ai-help summary::-webkit-details-marker{display:none}
+  .ai-help summary::before{content:"▸";color:#6366f1;font-size:1rem;transition:transform .15s ease}
+  .ai-help[open] summary::before{content:"▾"}
+  .ai-help-list{margin:12px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:7px;font-size:.88rem;line-height:1.6}
+  .ai-help-list a{word-break:break-word}
+  .ai-error{display:block;line-height:1.65}
+  .ai-error a{word-break:break-word;text-decoration:underline}
   @media (max-width:560px){
     .ai-file-thumb{width:38px;height:38px;font-size:1.1rem}
   }
@@ -1461,10 +1469,23 @@ body.adv-open { overflow: hidden; }
         </div>
         <div class="row">
           <button class="btn btn-primary btn-sm" id="btn-save-ai" type="button">บันทึกการตั้งค่า AI</button>
+          <button class="btn btn-ghost btn-sm" id="btn-ai-test" type="button">ทดสอบการเชื่อมต่อ AI</button>
           <a class="btn btn-ghost btn-sm" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">ขอคีย์ฟรี ↗</a>
         </div>
         <p class="details-status" id="ai-key-status">—</p>
       </div>
+
+      <details class="admin-card ai-help">
+        <summary>ใช้ API ไม่ได้? วิธีแก้ (403 · free tier unavailable)</summary>
+        <ol class="ai-help-list">
+          <li>เปิดหน้า <a href="https://aistudio.google.com/app/projects" target="_blank" rel="noopener">Projects ใน AI Studio</a> แล้วดูว่าโปรเจกต์ของคีย์นี้ขึ้น “Free tier unavailable / Unavailable” หรือไม่ — ถ้าขึ้น แปลว่าโปรเจกต์นี้ไม่ได้รับโควตาฟรี</li>
+          <li>ถ้าโปรเจกต์ขึ้น “Verification needed” ให้ยืนยันวันเกิดที่ <a href="https://myaccount.google.com/age-verification" target="_blank" rel="noopener">การยืนยันอายุของบัญชี Google</a> แล้วสร้างคีย์ใหม่</li>
+          <li>ถ้ายังไม่หาย ต้องอัปเกรดเป็น paid tier: เปิด <a href="https://aistudio.google.com/billing" target="_blank" rel="noopener">AI Studio Billing</a> → Set up billing แล้วผูกบัตรหรือเติมเครดิตขั้นต่ำประมาณ $5 (จ่ายตามที่ใช้จริง และจะไม่ได้โควตาฟรีแล้ว)</li>
+          <li>ทางเลือกที่ไม่เสียเงิน: ใช้<b>บัญชี Google อื่น</b>เปิด <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">หน้าคีย์ API</a> สร้างโปรเจกต์ + คีย์ใหม่ แล้วนำคีย์มาวางในช่องด้านบน</li>
+          <li>สร้างคีย์ใหม่ในโปรเจกต์เดิมไม่ช่วย เพราะสิทธิ์ฟรีถูกตัดสินที่ระดับบัญชี/โปรเจกต์ และ Google ไม่มีช่องให้ขออนุมัติรายคน</li>
+        </ol>
+        <p class="hint no-mt" style="margin-top:10px">หลังแก้ไขแล้ว ให้วางคีย์ใหม่ → กด “บันทึกการตั้งค่า AI” → กด “ทดสอบการเชื่อมต่อ AI” เพื่อยืนยันก่อนสร้างข้อสอบ</p>
+      </details>
 
       <div class="admin-card">
         <h3>ข้อมูลอ้างอิงสำหรับสร้างข้อสอบ</h3>
@@ -2078,6 +2099,92 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       return parts;
     },
 
+    errorFrom(status, detail, code) {
+      const raw = String(detail || "").trim();
+      const reason = String(code || "").trim();
+      const link = function (href, label) {
+        return '<a href="' + href + '" target="_blank" rel="noopener">' + label + "</a>";
+      };
+      const note = raw
+        ? '<span class="hint no-mt" style="display:block;margin-top:8px;opacity:.75">ข้อความจาก Google: ' + esc(raw) + "</span>"
+        : "";
+
+      if (/free tier is not available|not eligible for the free tier|project-unavailable/i.test(raw) || /FREE_TIER/i.test(reason)) {
+        const err = new Error("โปรเจกต์ของคีย์นี้ไม่ได้รับสิทธิ์โควตาฟรีของ Gemini — Google กำหนดสิทธิ์รายบัญชีและไม่มีช่องให้ขออนุมัติ");
+        err.html = '<span class="ai-error">โปรเจกต์ของคีย์นี้ไม่ได้รับสิทธิ์โควตาฟรีของ Gemini (Google ตัดสินสิทธิ์รายบัญชี/โปรเจกต์ และไม่มีช่องให้ขออนุมัติ)' +
+          '<br><b>แก้ได้ 2 ทาง</b>' +
+          '<br>1) อัปเกรดเป็น paid tier: เปิด ' + link("https://aistudio.google.com/billing", "AI Studio Billing") + ' → Set up billing แล้วผูกบัตร/เติมเครดิตขั้นต่ำ ~$5 (จ่ายตามการใช้งานจริง)' +
+          '<br>2) ทางเลือกฟรี: ใช้บัญชี Google อื่นสร้างโปรเจกต์ + คีย์ใหม่ที่ ' + link("https://aistudio.google.com/app/apikey", "Google AI Studio") + ' แล้ววางคีย์ใหม่ทับ (สร้างคีย์ใหม่ในโปรเจกต์เดิมไม่ช่วย)' +
+          '<br><span style="opacity:.8">ถ้าโปรเจกต์ขึ้น “Verification needed” ให้ยืนยันวันเกิดที่ ' + link("https://myaccount.google.com/age-verification", "การยืนยันอายุ") + ' ก่อน</span>' + note + '</span>';
+        return err;
+      }
+
+      if (/reported as leaked|api key.*blocked|key.*was.*blocked/i.test(raw)) {
+        const err = new Error("คีย์นี้ถูกบล็อกหรือถูกตรวจว่าเผลอเปิดเผย — ต้องสร้างคีย์ใหม่");
+        err.html = '<span class="ai-error">Google บล็อกคีย์นี้ (อาจเพราะคีย์เคยถูกเผยแพร่หรือไม่ได้ใช้งานนาน) — สร้างคีย์ใหม่ที่ ' +
+          link("https://aistudio.google.com/app/apikey", "หน้าคีย์ API") + ' แล้ววางทับในช่องด้านบน' + note + '</span>';
+        return err;
+      }
+
+      if (status === 400 && /api key/i.test(raw) || /API_KEY_INVALID/i.test(reason)) {
+        const err = new Error("API Key ไม่ถูกต้องหรือถูกปิดใช้งาน — ตรวจคีย์แล้วบันทึกใหม่");
+        err.html = '<span class="ai-error">คีย์ไม่ถูกต้องหรือถูกปิดใช้งาน — คัดลอกคีย์ใหม่จาก ' + link("https://aistudio.google.com/app/apikey", "หน้าคีย์ API") + ' แล้ววางในช่องด้านบนและกดบันทึก' + note + '</span>';
+        return err;
+      }
+
+      if (status === 404 || /NOT_FOUND/i.test(reason) || /is not found|not supported for generateContent/i.test(raw)) {
+        const err = new Error("ไม่พบโมเดลที่เลือก — เลือกโมเดลอื่นในช่อง “โมเดล”");
+        err.html = '<span class="ai-error">ไม่พบโมเดล ' + esc(resolveAiModel(Settings.get("aiModel"))) + ' — เลือก “gemini-flash-latest” ในช่อง “โมเดล” แล้วลองใหม่' + note + '</span>';
+        return err;
+      }
+
+      if (status === 429) {
+        const err = new Error("ใช้โควตาครบชั่วคราว — รอสักครู่แล้วลองใหม่");
+        err.html = '<span class="ai-error">ใช้โควตาหรือจำนวนคำขอต่อนาทีครบชั่วคราว — รอ 1–2 นาทีแล้วลองใหม่ หรือลดจำนวนข้อ/ไฟล์แนบลง' + note + '</span>';
+        return err;
+      }
+
+      if (status >= 500) {
+        const err = new Error("เซิร์ฟเวอร์ AI ขัดข้องชั่วคราว (HTTP " + status + ")");
+        err.html = '<span class="ai-error">เซิร์ฟเวอร์ของ Google ขัดข้องชั่วคราว (HTTP ' + status + ') — รอสักครู่แล้วลองใหม่' + note + '</span>';
+        return err;
+      }
+
+      const err = new Error("AI ตอบกลับผิดพลาด (HTTP " + status + ")" + (raw ? " — " + raw : ""));
+      err.html = '<span class="ai-error">AI ตอบกลับผิดพลาด (HTTP ' + status + ')' + note + '</span>';
+      return err;
+    },
+
+    async test(rawKey) {
+      const key = String(rawKey || Settings.get("aiApiKey") || "").trim();
+      if (!key) throw new Error("ยังไม่มี API Key — ใส่คีย์ด้านบนแล้วกด “บันทึกการตั้งค่า AI” ก่อน");
+      const model = resolveAiModel(Settings.get("aiModel"));
+      let response;
+      try {
+        response = await fetch(this.endpoint(model), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: "ตอบกลับคำว่า OK เท่านั้น" }] }],
+            generationConfig: { temperature: 0, maxOutputTokens: 16 }
+          })
+        });
+      } catch (err) {
+        throw new Error("เชื่อมต่อเซิร์ฟเวอร์ Google ไม่ได้ — ตรวจอินเทอร์เน็ตหรือตัวบล็อกโฆษณาแล้วลองใหม่");
+      }
+      if (!response.ok) {
+        let detail = "";
+        let code = "";
+        try {
+          const body = await response.json();
+          detail = (body && body.error && body.error.message) || "";
+          code = (body && body.error && body.error.status) || "";
+        } catch (err) { /* ignore */ }
+        throw this.errorFrom(response.status, detail, code);
+      }
+      return model;
+    },
+
     async generate(request) {
       const key = String(Settings.get("aiApiKey") || "").trim();
       if (!key) throw new Error("ยังไม่ได้ใส่ API Key — บันทึกคีย์ก่อนสร้างข้อสอบ");
@@ -2115,14 +2222,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
       if (!response.ok) {
         let detail = "";
+        let code = "";
         try {
           const body = await response.json();
           detail = (body && body.error && body.error.message) || "";
+          code = (body && body.error && body.error.status) || "";
         } catch (err) { /* ignore */ }
-        if (response.status === 400 && /api key/i.test(detail)) throw new Error("API Key ไม่ถูกต้อง — ตรวจคีย์แล้วบันทึกใหม่");
-        if (response.status === 403) throw new Error("คีย์นี้ใช้งานไม่ได้" + (detail ? " — " + detail : ""));
-        if (response.status === 429) throw new Error("ใช้โควตาฟรีครบชั่วคราว — รอสักครู่แล้วลองใหม่");
-        throw new Error("AI ตอบกลับผิดพลาด (HTTP " + response.status + ")" + (detail ? " — " + detail : ""));
+        throw this.errorFrom(response.status, detail, code);
       }
 
       const body = await response.json();
@@ -4837,7 +4943,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           this.uploadSources(true);
         }
       } catch (err) {
-        status.textContent = (err && err.message) || "สร้างข้อสอบไม่สำเร็จ";
+        if (err && err.html) status.innerHTML = err.html;
+        else status.textContent = (err && err.message) || "สร้างข้อสอบไม่สำเร็จ";
         status.className = "details-status is-err";
         Sound.play("wrong");
       } finally {
@@ -5351,6 +5458,34 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       Admin.renderAI();
       status.textContent = key ? "บันทึกคีย์แล้ว — พร้อมสร้างข้อสอบ" : "ลบคีย์ออกจากเครื่องนี้แล้ว";
       status.className = "details-status" + (key ? " is-ok" : "");
+    });
+
+    $("#btn-ai-test").addEventListener("click", async function () {
+      const status = $("#ai-key-status");
+      const button = $("#btn-ai-test");
+      const typedKey = $("#ai-key").value.trim();
+      if (!typedKey && !String(Settings.get("aiApiKey") || "").trim()) {
+        status.textContent = "ยังไม่มี API Key — ใส่คีย์ด้านบนก่อนทดสอบ";
+        status.className = "details-status is-err";
+        $("#ai-key").focus();
+        return;
+      }
+      button.disabled = true;
+      status.innerHTML = '<span class="ai-spinner"></span> กำลังทดสอบคีย์กับ Google…';
+      status.className = "details-status";
+      try {
+        const model = await AIQuiz.test(typedKey);
+        status.innerHTML = "เชื่อมต่อได้ — คีย์นี้ใช้งานกับ " + esc(model) + " ได้ พร้อมสร้างข้อสอบ";
+        status.className = "details-status is-ok";
+        Sound.play("correct");
+      } catch (err) {
+        if (err && err.html) status.innerHTML = err.html;
+        else status.textContent = (err && err.message) || "ทดสอบไม่สำเร็จ";
+        status.className = "details-status is-err";
+        Sound.play("wrong");
+      } finally {
+        button.disabled = false;
+      }
     });
 
     $("#ai-source-file").addEventListener("change", function () {
